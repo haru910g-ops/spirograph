@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>デジタル・スピログラフ</title>
+<style>
+  :root {
+    --bg: #0f1020; --panel: #1a1b33; --panel-2: #222342; --text: #e8e9ff;
+    --muted: #9a9cc4; --accent: #7c6bff; --accent-2: #ff6bce; --border: #34355e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; min-height: 100%;
+    background: radial-gradient(1200px 800px at 70% -10%, #23244a 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
+  }
+  .app { display: flex; gap: 20px; padding: 20px; align-items: flex-start; }
+  .stage {
+    flex: 1 1 auto; display: flex; flex-direction: column; align-items: center;
+    gap: 14px; min-width: 0; position: sticky; top: 20px;
+  }
+  h1 {
+    font-size: 20px; letter-spacing: .04em; margin: 0; font-weight: 600;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .canvas-wrap {
+    position: relative; width: 640px; height: 640px; max-width: 90vw; max-height: 90vw;
+    border-radius: 18px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5), inset 0 0 0 1px var(--border); background: #08081a;
+  }
+  .canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+  .panel {
+    flex: 0 0 320px;
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--border); border-radius: 18px; padding: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.4);
+  }
+  .panel h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .12em;
+    color: var(--muted); margin: 4px 0 12px; font-weight: 600;
+  }
+  .btn-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  button {
+    flex: 1 1 auto; cursor: pointer; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); padding: 11px 12px;
+    border-radius: 12px; font-size: 14px; font-family: inherit;
+    transition: transform .08s ease, background .15s ease, border-color .15s ease;
+  }
+  button:hover { background: #2c2d55; border-color: var(--accent); }
+  button:active { transform: scale(.96); }
+  button.primary {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border: none; font-weight: 600; flex-basis: 100%;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+
+  .control { margin-bottom: 14px; }
+  .control label {
+    display: flex; justify-content: space-between; font-size: 13px;
+    color: var(--muted); margin-bottom: 7px;
+  }
+  .control label b { color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  input[type="color"] {
+    width: 100%; height: 34px; border: 1px solid var(--border);
+    border-radius: 10px; background: var(--panel-2); cursor: pointer; padding: 3px;
+  }
+  .hint { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .presets button { flex: none; padding: 9px 4px; font-size: 12.5px; }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; border: none; }
+  .row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .row span, .row label.txt { font-size: 13px; color: var(--muted); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .items { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--panel-2); cursor: pointer;
+    font-size: 12.5px; transition: border-color .15s;
+  }
+  .item.sel { border-color: var(--accent); background: #2c2d55; }
+  .item .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .item .lbl { flex: 1 1 auto; font-variant-numeric: tabular-nums; }
+  .item .del {
+    flex: none; width: 24px; height: 24px; padding: 0; border-radius: 7px;
+    font-size: 13px; line-height: 1; background: transparent; color: var(--muted);
+  }
+  .item .del:hover { background: #40203a; color: #ff8aa8; border-color: #ff6b8a; }
+
+  .segmented { display: flex; gap: 6px; margin-bottom: 12px; }
+  .segmented button { padding: 9px; font-size: 13px; }
+  .segmented button.on { background: linear-gradient(90deg, var(--accent), var(--accent-2)); border: none; font-weight: 600; }
+
+  details { margin-top: 4px; }
+  details summary {
+    cursor: pointer; font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; padding: 4px 0; list-style: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "▸ "; }
+  details[open] summary::before { content: "▾ "; }
+  details .body { font-size: 12px; color: var(--muted); line-height: 1.7; padding: 8px 2px 2px; }
+  details .body b { color: var(--text); }
+
+  @media (max-width: 860px) {
+    .app { flex-direction: column; align-items: stretch; }
+    .stage { position: static; }
+    .panel { flex-basis: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <h1>✦ デジタル・スピログラフ ✦</h1>
+    <div class="canvas-wrap">
+      <canvas id="c"></canvas>
+      <canvas id="g"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>操作</h2>
+    <div class="btn-row">
+      <button id="start" class="primary">▶ スタート</button>
+      <button id="pause">⏸ 一時停止</button>
+      <button id="reset">🔄 リセット</button>
+      <button id="save">💾 保存</button>
+    </div>
+
+    <hr class="divider">
+    <h2>描画モード</h2>
+    <div class="segmented">
+      <button id="modeSingle" class="on">🖊 1本のペン</button>
+      <button id="modeMulti">🖊🖊 複数のペン</button>
+    </div>
+
+    <!-- ===== 1本のペン（入れ子歯車） ===== -->
+    <div id="uiSingle">
+      <h2>歯車の列（ペンは1本）</h2>
+      <div class="items" id="gearList"></div>
+      <div class="btn-row"><button id="addGear">＋ 歯車を追加</button></div>
+      <p class="hint" style="margin-bottom:2px;">
+        歯車を鎖状につなぎ、その合計の動きを1本のペンが描きます。行をクリックで編集対象を切替。
+      </p>
+      <hr class="divider">
+      <h2>選択中の歯車</h2>
+      <div class="control">
+        <label>歯車の大きさ（腕の長さ） <b><span id="radval">130</span></b></label>
+        <input type="range" id="rad" min="8" max="260" value="130">
+      </div>
+      <div class="control">
+        <label>回転スピード（歯数比） <b><span id="spdGval">1</span></b></label>
+        <input type="range" id="spdG" min="-20" max="20" value="1" step="1">
+      </div>
+    </div>
+
+    <!-- ===== 複数のペン（重ね描き） ===== -->
+    <div id="uiMulti" style="display:none;">
+      <h2>ペン（曲線を重ね描き）</h2>
+      <div class="items" id="layerList"></div>
+      <div class="btn-row"><button id="addLayer">＋ ペンを追加</button></div>
+      <p class="hint" style="margin-bottom:2px;">
+        独立した曲線を同時に重ねて描きます。各ペン＝1つの歯車（R・r・d）。行をクリックで編集対象を切替。
+      </p>
+      <hr class="divider">
+      <h2>選択中のペン</h2>
+      <div class="control">
+        <label>大きいリング R <b><span id="Rval">140</span></b></label>
+        <input type="range" id="R" min="60" max="240" value="140">
+      </div>
+      <div class="control">
+        <label>小さい歯車 r <b><span id="rval">55</span></b></label>
+        <input type="range" id="r" min="10" max="150" value="55">
+      </div>
+      <div class="control">
+        <label>ペン穴の位置 d <b><span id="dval">70</span></b></label>
+        <input type="range" id="d" min="5" max="160" value="70">
+      </div>
+    </div>
+
+    <hr class="divider">
+    <div class="control">
+      <label>描画スピード <b><span id="spdval">6</span></b></label>
+      <input type="range" id="spd" min="1" max="24" value="6">
+    </div>
+
+    <hr class="divider">
+    <h2>色</h2>
+    <div class="segmented">
+      <button id="colRainbow" class="on">🌈 虹色</button>
+      <button id="col2">🎨 2色</button>
+    </div>
+    <div class="two-col" id="colorPickers" style="display:none;">
+      <div class="control" style="margin:0;">
+        <label>色 A</label><input type="color" id="colA" value="#7c6bff">
+      </div>
+      <div class="control" style="margin:0;">
+        <label>色 B</label><input type="color" id="colB" value="#ff6bce">
+      </div>
+    </div>
+    <div class="control" style="margin-top:12px;">
+      <label>色変化スピード <b><span id="cspdval">6</span></b></label>
+      <input type="range" id="cspd" min="1" max="24" value="6">
+    </div>
+
+    <hr class="divider">
+    <h2>表示 / 音</h2>
+    <div class="row">
+      <input type="checkbox" id="showGears" checked>
+      <label class="txt" for="showGears">描画中も歯車を表示</label>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="bgm">
+      <label class="txt" for="bgm">BGM（アンビエント）</label>
+    </div>
+    <div class="control">
+      <label>音量 <b><span id="volval">30</span></b></label>
+      <input type="range" id="vol" min="0" max="100" value="30">
+    </div>
+
+    <hr class="divider">
+    <h2>プリセット</h2>
+    <div class="presets" id="presetsSingle">
+      <button data-p="flower">花</button>
+      <button data-p="star">星</button>
+      <button data-p="web">網目</button>
+      <button data-p="spiral">渦</button>
+      <button data-p="rose">バラ</button>
+      <button data-p="trio">大中小</button>
+      <button data-p="random">ランダム</button>
+    </div>
+    <div class="presets" id="presetsMulti" style="display:none;">
+      <button data-p="flower">花</button>
+      <button data-p="star">星</button>
+      <button data-p="web">網目</button>
+      <button data-p="spiral">渦</button>
+      <button data-p="rose">バラ</button>
+      <button data-p="triple">三重奏</button>
+      <button data-p="random">ランダム</button>
+    </div>
+
+    <hr class="divider">
+    <details>
+      <summary>パラメータ解説</summary>
+      <div class="body">
+        <p><b>描画モード</b>：<br>
+        ・<b>1本のペン</b>＝歯車を鎖状に入れ子でつなぎ、その合計を1本のペンで描く（本物の複合歯車式）。<br>
+        ・<b>複数のペン</b>＝独立した曲線を同時に重ねて描く（模様を重ね塗りしていく方式）。</p>
+        <p><b>［1本］歯車の大きさ / 回転スピード</b>：各歯車の円の半径と、外側1周あたりの回転数（整数なので必ず閉じる）。歯車を足すほど複雑になり、ペンは1本のまま。</p>
+        <p><b>［複数］R / r / d</b>：R=大きいリング、r=転がる歯車（R÷rで花びらの数）、d=ペン穴の位置（大きいほど尖る）。ペンを足すと別の曲線が重なります。</p>
+        <p><b>描画スピード</b>：1フレームで進む線の本数。</p>
+        <p><b>色変化スピード</b>：虹色は色相の巡る速さ、2色は色A↔色Bを行き来する速さ。</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+(() => {
+  const CSS_SIZE = 640;
+  const cvsMain = document.getElementById('c');
+  const cvsGear = document.getElementById('g');
+  const ctx = cvsMain.getContext('2d');
+  const gtx = cvsGear.getContext('2d');
+  const cx = CSS_SIZE / 2, cy = CSS_SIZE / 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const TAU = Math.PI * 2;
+  const PREVIEW_T = 1.35;
+  const HUES = [265, 320, 150, 40, 200, 100];
+
+  [cvsMain, cvsGear].forEach(cv => { cv.width = CSS_SIZE * dpr; cv.height = CSS_SIZE * dpr; });
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  gtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // ---------- 状態 ----------
+  let mode = 'single';                 // 'single' | 'multi'
+  let colorMode = 'rainbow';
+  let running = false, anim = null;
+
+  // 1本のペン：入れ子歯車
+  let gears = [ { rad: 130, spd: 1 }, { rad: 70, spd: -6 } ];
+  let selGear = 0;
+  const single = { t: 0, tEnd: TAU, done: false };
+
+  // 複数のペン：独立ハイポトロコイド
+  let layers = [ mkLayer(140, 55, 70) ];
+  let selLayer = 0;
+  function mkLayer(R, r, d){ return { R, r, d, t: 0, tEnd: 0, done: false }; }
+
+  const els = {
+    rad: document.getElementById('rad'), spdG: document.getElementById('spdG'),
+    R: document.getElementById('R'), r: document.getElementById('r'), d: document.getElementById('d'),
+    spd: document.getElementById('spd'), cspd: document.getElementById('cspd'),
+    colA: document.getElementById('colA'), colB: document.getElementById('colB'),
+    showGears: document.getElementById('showGears'), vol: document.getElementById('vol'),
+  };
+  const lab = {
+    rad: document.getElementById('radval'), spdG: document.getElementById('spdGval'),
+    R: document.getElementById('Rval'), r: document.getElementById('rval'), d: document.getElementById('dval'),
+    spd: document.getElementById('spdval'), cspd: document.getElementById('cspdval'),
+    vol: document.getElementById('volval'),
+  };
+
+  const gcd = (a, b) => b === 0 ? a : gcd(b, Math.abs(a % b));
+
+  // ---------- 幾何 ----------
+  // 1本：エピサイクル（腕の合計）
+  function jointsSingle(t){
+    let x = cx, y = cy; const pts = [{x,y}];
+    for (const g of gears){ x += g.rad*Math.cos(g.spd*t); y += g.rad*Math.sin(g.spd*t); pts.push({x,y}); }
+    return pts;
+  }
+  function penSingle(t){
+    let x = cx, y = cy;
+    for (const g of gears){ x += g.rad*Math.cos(g.spd*t); y += g.rad*Math.sin(g.spd*t); }
+    return {x,y};
+  }
+  // 複数：ハイポトロコイド
+  function endHypo(R, r){
+    const rr = Math.max(1, Math.round(r)), RR = Math.round(R);
+    const g = gcd(RR, rr) || 1;
+    return Math.max(2, rr/g) * TAU;
+  }
+  function gearCenterHypo(t, L){ const diff = L.R - L.r; return {x: cx+diff*Math.cos(t), y: cy+diff*Math.sin(t)}; }
+  function penHypo(t, L){
+    const diff = L.R - L.r, k = diff/L.r;
+    return {x: cx+diff*Math.cos(t)+L.d*Math.cos(k*t), y: cy+diff*Math.sin(t)-L.d*Math.sin(k*t)};
+  }
+
+  // ---------- 色 ----------
+  function hex2rgb(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+  function strokeColor(li, t){
+    const cs = +els.cspd.value;
+    if (colorMode === 'rainbow'){
+      const f = mode === 'single' ? 20 : 6;
+      const hue = (t*cs*f + HUES[li % HUES.length]) % 360;
+      return `hsl(${(hue+360)%360}, 85%, 66%)`;
+    } else {
+      const A = hex2rgb(els.colA.value), B = hex2rgb(els.colB.value);
+      const m = (Math.sin(t*cs*(mode==='single'?0.5:0.05) + li*1.3) + 1)/2;
+      return `rgb(${A[0]+(B[0]-A[0])*m|0},${A[1]+(B[1]-A[1])*m|0},${A[2]+(B[2]-A[2])*m|0})`;
+    }
+  }
+
+  // ---------- キャンバス ----------
+  function clearMain(){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cvsMain.width,cvsMain.height); ctx.restore(); }
+  function clearGear(){ gtx.save(); gtx.setTransform(1,0,0,1,0,0); gtx.clearRect(0,0,cvsGear.width,cvsGear.height); gtx.restore(); }
+
+  function drawGears(force){
+    clearGear();
+    if (!force && !els.showGears.checked) return;
+    if (mode === 'single'){
+      const t = running ? single.t : PREVIEW_T;
+      const pts = jointsSingle(t);
+      for (let i = 0; i < gears.length; i++){
+        const c0 = pts[i], c1 = pts[i+1];
+        gtx.strokeStyle = 'rgba(255,255,255,0.10)'; gtx.lineWidth = 1;
+        gtx.beginPath(); gtx.arc(c0.x, c0.y, gears[i].rad, 0, TAU); gtx.stroke();
+        gtx.strokeStyle = 'rgba(255,255,255,0.28)';
+        gtx.beginPath(); gtx.moveTo(c0.x, c0.y); gtx.lineTo(c1.x, c1.y); gtx.stroke();
+        gtx.fillStyle = 'rgba(255,255,255,0.8)';
+        gtx.beginPath(); gtx.arc(c0.x, c0.y, 2.2, 0, TAU); gtx.fill();
+      }
+      const p = pts[pts.length-1];
+      penDot(p, strokeColor(0, t));
+    } else {
+      for (let li = 0; li < layers.length; li++){
+        const L = layers[li];
+        const t = running ? L.t : PREVIEW_T;
+        if (running && L.done) continue;
+        const gc = gearCenterHypo(t, L), p = penHypo(t, L);
+        gtx.strokeStyle = 'rgba(255,255,255,0.10)'; gtx.lineWidth = 1;
+        gtx.beginPath(); gtx.arc(cx, cy, L.R, 0, TAU); gtx.stroke();
+        gtx.strokeStyle = 'rgba(255,255,255,0.22)';
+        gtx.beginPath(); gtx.arc(gc.x, gc.y, L.r, 0, TAU); gtx.stroke();
+        gtx.strokeStyle = 'rgba(255,255,255,0.28)';
+        gtx.beginPath(); gtx.moveTo(gc.x, gc.y); gtx.lineTo(p.x, p.y); gtx.stroke();
+        gtx.fillStyle = 'rgba(255,255,255,0.8)';
+        gtx.beginPath(); gtx.arc(gc.x, gc.y, 2, 0, TAU); gtx.fill();
+        penDot(p, strokeColor(li, t));
+      }
+    }
+  }
+  function penDot(p, color){
+    gtx.fillStyle = color; gtx.beginPath(); gtx.arc(p.x, p.y, 4, 0, TAU); gtx.fill();
+    gtx.strokeStyle = 'rgba(255,255,255,0.9)'; gtx.lineWidth = 1.4;
+    gtx.beginPath(); gtx.arc(p.x, p.y, 4, 0, TAU); gtx.stroke();
+  }
+
+  // ---------- アニメーション ----------
+  const SAMPLES = 2600;
+  function prepareMulti(){ layers.forEach(L => { L.t = 0; L.done = false; L.tEnd = endHypo(L.R, L.r); }); }
+  const allDoneMulti = () => layers.every(L => L.done);
+
+  function start(){
+    if (mode === 'single'){
+      if (single.done || single.t === 0){ clearMain(); single.t = 0; single.done = false; }
+    } else {
+      if (allDoneMulti() || layers.every(L => L.t === 0)){ clearMain(); prepareMulti(); }
+    }
+    running = true;
+    if (!anim) loop();
+  }
+  function pause(){ running = false; }
+  function reset(){
+    running = false;
+    if (anim){ cancelAnimationFrame(anim); anim = null; }
+    single.t = 0; single.done = false;
+    layers.forEach(L => { L.t = 0; L.done = false; });
+    clearMain();
+    drawGears(true);
+  }
+
+  function loop(){
+    anim = requestAnimationFrame(loop);
+    if (running){
+      const steps = +els.spd.value;
+      ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      if (mode === 'single'){
+        const dt = single.tEnd / SAMPLES;
+        let prev = penSingle(single.t);
+        for (let i = 0; i < steps && single.t < single.tEnd; i++){
+          single.t += dt;
+          const cur = penSingle(single.t);
+          ctx.strokeStyle = strokeColor(0, single.t);
+          ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(cur.x, cur.y); ctx.stroke();
+          prev = cur;
+        }
+        if (single.t >= single.tEnd){ single.done = true; running = false; }
+      } else {
+        const dt = 0.012;
+        for (let li = 0; li < layers.length; li++){
+          const L = layers[li];
+          if (L.done) continue;
+          let prev = penHypo(L.t, L);
+          for (let i = 0; i < steps && L.t < L.tEnd; i++){
+            L.t += dt;
+            const cur = penHypo(L.t, L);
+            ctx.strokeStyle = strokeColor(li, L.t);
+            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(cur.x, cur.y); ctx.stroke();
+            prev = cur;
+          }
+          if (L.t >= L.tEnd) L.done = true;
+        }
+        if (allDoneMulti()) running = false;
+      }
+    }
+    drawGears(els.showGears.checked);
+  }
+
+  // ---------- リストUI ----------
+  function renderList(){
+    if (mode === 'single') renderGearList(); else renderLayerList();
+  }
+  function renderGearList(){
+    const box = document.getElementById('gearList'); box.innerHTML = '';
+    gears.forEach((g, i) => {
+      const div = document.createElement('div');
+      div.className = 'item' + (i === selGear ? ' sel' : '');
+      const dotColor = colorMode === 'rainbow' ? `hsl(${HUES[i%HUES.length]},85%,66%)` : els.colA.value;
+      const size = i === 0 ? '大' : (i === gears.length-1 && gears.length>1 ? '小' : '中');
+      div.innerHTML = `<span class="dot" style="background:${dotColor}"></span>` +
+        `<span class="lbl">歯車${i+1}（${size}）&nbsp; 大きさ${g.rad} 速度×${g.spd}</span>`;
+      div.addEventListener('click', () => { selGear = i; syncSliders(); renderGearList(); drawGears(true); });
+      if (gears.length > 1) div.appendChild(delBtn(() => {
+        gears.splice(i,1); if (selGear >= gears.length) selGear = gears.length-1;
+        syncSliders(); renderGearList(); reset();
+      }));
+      box.appendChild(div);
+    });
+  }
+  function renderLayerList(){
+    const box = document.getElementById('layerList'); box.innerHTML = '';
+    layers.forEach((L, i) => {
+      const div = document.createElement('div');
+      div.className = 'item' + (i === selLayer ? ' sel' : '');
+      const dotColor = colorMode === 'rainbow' ? `hsl(${HUES[i%HUES.length]},85%,66%)` : els.colA.value;
+      div.innerHTML = `<span class="dot" style="background:${dotColor}"></span>` +
+        `<span class="lbl">ペン${i+1}&nbsp; R${L.R} r${L.r} d${L.d}</span>`;
+      div.addEventListener('click', () => { selLayer = i; syncSliders(); renderLayerList(); drawGears(true); });
+      if (layers.length > 1) div.appendChild(delBtn(() => {
+        layers.splice(i,1); if (selLayer >= layers.length) selLayer = layers.length-1;
+        syncSliders(); renderLayerList(); reset();
+      }));
+      box.appendChild(div);
+    });
+  }
+  function delBtn(fn){
+    const b = document.createElement('button');
+    b.className = 'del'; b.textContent = '✕'; b.title = '削除';
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    return b;
+  }
+  function syncSliders(){
+    if (mode === 'single'){
+      const g = gears[selGear]; els.rad.value = g.rad; els.spdG.value = g.spd;
+    } else {
+      const L = layers[selLayer]; els.R.value = L.R; els.r.value = L.r; els.d.value = L.d;
+    }
+    syncLabels();
+  }
+  function syncLabels(){
+    lab.rad.textContent = els.rad.value; lab.spdG.textContent = els.spdG.value;
+    lab.R.textContent = els.R.value; lab.r.textContent = els.r.value; lab.d.textContent = els.d.value;
+    lab.spd.textContent = els.spd.value; lab.cspd.textContent = els.cspd.value;
+    lab.vol.textContent = els.vol.value;
+  }
+
+  // ---------- モード切替 ----------
+  const bSingle = document.getElementById('modeSingle');
+  const bMulti = document.getElementById('modeMulti');
+  function setMode(m){
+    mode = m;
+    bSingle.classList.toggle('on', m === 'single');
+    bMulti.classList.toggle('on', m === 'multi');
+    document.getElementById('uiSingle').style.display = m === 'single' ? '' : 'none';
+    document.getElementById('uiMulti').style.display = m === 'multi' ? '' : 'none';
+    document.getElementById('presetsSingle').style.display = m === 'single' ? 'grid' : 'none';
+    document.getElementById('presetsMulti').style.display = m === 'multi' ? 'grid' : 'none';
+    syncSliders(); renderList(); reset();
+  }
+  bSingle.addEventListener('click', () => setMode('single'));
+  bMulti.addEventListener('click', () => setMode('multi'));
+
+  // ---------- イベント：操作 ----------
+  document.getElementById('start').addEventListener('click', start);
+  document.getElementById('pause').addEventListener('click', pause);
+  document.getElementById('reset').addEventListener('click', reset);
+  document.getElementById('save').addEventListener('click', () => {
+    const out = document.createElement('canvas');
+    out.width = cvsMain.width; out.height = cvsMain.height;
+    const o = out.getContext('2d');
+    o.fillStyle = '#08081a'; o.fillRect(0,0,out.width,out.height);
+    o.drawImage(cvsMain, 0, 0);
+    const link = document.createElement('a');
+    link.download = 'spirograph.png'; link.href = out.toDataURL('image/png'); link.click();
+  });
+
+  // 追加
+  document.getElementById('addGear').addEventListener('click', () => {
+    if (gears.length >= 6) return;
+    const last = gears[gears.length-1];
+    const nrad = Math.max(12, Math.round(last.rad * 0.6));
+    let nspd = last.spd + (last.spd >= 0 ? 5 : -5); if (nspd === 0) nspd = 5;
+    nspd = Math.max(-20, Math.min(20, nspd));
+    gears.push({ rad: nrad, spd: nspd });
+    selGear = gears.length-1; syncSliders(); renderGearList(); reset();
+  });
+  document.getElementById('addLayer').addEventListener('click', () => {
+    if (layers.length >= 6) return;
+    const b = layers[selLayer];
+    const nr = Math.max(10, Math.min(150, b.r + (Math.random()<.5?-1:1)*(15+(Math.random()*25|0))));
+    layers.push(mkLayer(b.R, nr, Math.max(5, Math.min(160, b.d + (Math.random()*40-20|0)))));
+    selLayer = layers.length-1; syncSliders(); renderLayerList(); reset();
+  });
+
+  // パラメータ変更 → 必ず歯車プレビュー（reset内で drawGears(true)）
+  els.rad.addEventListener('input', () => { gears[selGear].rad = +els.rad.value; syncLabels(); renderGearList(); reset(); });
+  els.spdG.addEventListener('input', () => { gears[selGear].spd = +els.spdG.value; syncLabels(); renderGearList(); reset(); });
+  els.R.addEventListener('input', () => { layers[selLayer].R = +els.R.value; syncLabels(); renderLayerList(); reset(); });
+  els.r.addEventListener('input', () => { layers[selLayer].r = +els.r.value; syncLabels(); renderLayerList(); reset(); });
+  els.d.addEventListener('input', () => { layers[selLayer].d = +els.d.value; syncLabels(); renderLayerList(); reset(); });
+  els.spd.addEventListener('input', syncLabels);
+  els.cspd.addEventListener('input', () => { syncLabels(); if (!running) drawGears(true); });
+
+  // 色モード
+  const bRainbow = document.getElementById('colRainbow');
+  const b2 = document.getElementById('col2');
+  const pickers = document.getElementById('colorPickers');
+  bRainbow.addEventListener('click', () => {
+    colorMode = 'rainbow'; bRainbow.classList.add('on'); b2.classList.remove('on');
+    pickers.style.display = 'none'; renderList(); if (!running) drawGears(true);
+  });
+  b2.addEventListener('click', () => {
+    colorMode = '2col'; b2.classList.add('on'); bRainbow.classList.remove('on');
+    pickers.style.display = 'grid'; renderList(); if (!running) drawGears(true);
+  });
+  els.colA.addEventListener('input', () => { renderList(); if (!running) drawGears(true); });
+  els.colB.addEventListener('input', () => { if (!running) drawGears(true); });
+  els.showGears.addEventListener('change', () => { drawGears(running ? els.showGears.checked : true); });
+
+  // ---------- プリセット ----------
+  const presetsSingle = {
+    flower: [ {rad:130,spd:1}, {rad:70,spd:-6} ],
+    star:   [ {rad:120,spd:1}, {rad:120,spd:-4} ],
+    web:    [ {rad:110,spd:3}, {rad:95,spd:-8} ],
+    spiral: [ {rad:150,spd:1}, {rad:60,spd:7}, {rad:22,spd:-15} ],
+    rose:   [ {rad:120,spd:1}, {rad:95,spd:-7} ],
+    trio:   [ {rad:120,spd:1}, {rad:70,spd:6}, {rad:34,spd:-13} ],
+  };
+  const presetsMulti = {
+    flower: [ [140,55,70] ],
+    star:   [ [150,60,150] ],
+    web:    [ [200,99,60] ],
+    spiral: [ [120,29,110] ],
+    rose:   [ [160,40,95] ],
+    triple: [ [160,64,90], [120,45,110], [200,50,60] ],
+  };
+  document.querySelectorAll('#presetsSingle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.p;
+      if (key === 'random'){
+        const n = 2 + (Math.random()*2|0);
+        gears = Array.from({length:n}, (_, i) => ({
+          rad: i===0 ? 110+(Math.random()*60|0) : 20+(Math.random()*80|0),
+          spd: i===0 ? 1 : (Math.random()<.5?-1:1)*(2+(Math.random()*16|0)),
+        }));
+      } else gears = presetsSingle[key].map(g => ({...g}));
+      selGear = 0; syncSliders(); renderGearList(); reset(); start();
+    });
+  });
+  document.querySelectorAll('#presetsMulti button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.p;
+      let defs;
+      if (key === 'random'){
+        const n = 1 + (Math.random()*3|0);
+        defs = Array.from({length:n}, () => [80+(Math.random()*150|0),15+(Math.random()*120|0),20+(Math.random()*130|0)]);
+      } else defs = presetsMulti[key];
+      layers = defs.map(([R,r,d]) => mkLayer(R,r,d));
+      selLayer = 0; syncSliders(); renderLayerList(); reset(); start();
+    });
+  });
+
+  // ================= BGM =================
+  const audio = { ctx: null, master: null, timer: null, playing: false };
+  const SCALE = [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+  function initAudio(){
+    if (audio.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const c = new AC();
+    const master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
+    const drone = c.createGain(); drone.gain.value = 0.06; drone.connect(master);
+    [110.0, 164.81].forEach(f => {
+      const o = c.createOscillator(); o.type='sine'; o.frequency.value=f;
+      const g = c.createGain(); g.gain.value=0.5; o.connect(g); g.connect(drone); o.start();
+    });
+    audio.ctx = c; audio.master = master;
+  }
+  function scheduleNote(){
+    if (!audio.playing) return;
+    const c = audio.ctx;
+    const f = SCALE[(Math.random()*SCALE.length)|0] * (Math.random()<.25?2:1);
+    const o = c.createOscillator(); o.type='triangle'; o.frequency.value=f;
+    const lp = c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1400;
+    const g = c.createGain(); const now = c.currentTime;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.16, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+    o.connect(lp); lp.connect(g); g.connect(audio.master);
+    o.start(now); o.stop(now + 2.0);
+    audio.timer = setTimeout(scheduleNote, 380 + Math.random()*900);
+  }
+  function setVolume(){
+    if (!audio.master) return;
+    const v = (+els.vol.value/100)*0.5;
+    audio.master.gain.setTargetAtTime(audio.playing ? v : 0, audio.ctx.currentTime, 0.2);
+  }
+  document.getElementById('bgm').addEventListener('change', (e) => {
+    if (e.target.checked){
+      initAudio(); if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      audio.playing = true; setVolume(); scheduleNote();
+    } else { audio.playing = false; setVolume(); if (audio.timer) clearTimeout(audio.timer); }
+  });
+  els.vol.addEventListener('input', () => { syncLabels(); setVolume(); });
+
+  // ---------- 初期化 ----------
+  syncSliders(); renderList(); drawGears(true);
+})();
+</script>
+</body>
+</html>
